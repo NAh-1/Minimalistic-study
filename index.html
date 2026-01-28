@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus | Stopwatch</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Tailwind config to enable class-based dark mode
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .notion-shadow {
+            box-shadow: rgba(15, 15, 15, 0.1) 0px 0px 0px 1px, rgba(15, 15, 15, 0.1) 0px 2px 4px;
+        }
+
+        .dark .notion-shadow {
+            box-shadow: rgba(255, 255, 255, 0.05) 0px 0px 0px 1px, rgba(0, 0, 0, 0.4) 0px 4px 8px;
+        }
+
+        input:focus {
+            outline: none;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e1e1e1;
+            border-radius: 4px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #373737;
+        }
+
+        .active-timer {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+    </style>
+</head>
+<body class="bg-white text-[#37352f] dark:bg-[#191919] dark:text-[#ebeded] min-h-screen flex flex-col items-center p-4">
+
+    <!-- Header / Theme Toggle -->
+    <nav class="w-full max-w-2xl flex justify-end py-4">
+        <button id="themeToggle" class="p-2 rounded-md hover:bg-gray-100 dark:hover:bg-[#2c2c2c] transition-colors" aria-label="Toggle Theme">
+            <svg id="sunIcon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707m12.728 12.728L12 12z"></path></svg>
+            <svg id="moonIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+        </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="w-full max-w-xl flex flex-col items-center mt-12 space-y-12">
+        
+        <!-- Timer Section -->
+        <section class="text-center w-full">
+            <div class="mb-2">
+                <span class="text-[10px] uppercase tracking-[0.2em] opacity-40 font-bold">Elapsed Focus Time</span>
+            </div>
+            
+            <div class="relative">
+                <h1 id="timerDisplay" class="text-8xl font-semibold tracking-tighter tabular-nums mb-8 transition-all">00:00</h1>
+            </div>
+            
+            <div class="flex justify-center space-x-3">
+                <button id="startBtn" class="px-8 py-2 bg-[#37352f] text-white dark:bg-[#ebeded] dark:text-black rounded-md font-medium notion-shadow hover:opacity-90 transition-all active:scale-95">
+                    Start
+                </button>
+                <button id="resetBtn" class="px-8 py-2 border border-[#37352f] dark:border-[#ebeded] rounded-md font-medium hover:bg-gray-50 dark:hover:bg-[#2c2c2c] transition-all">
+                    Reset
+                </button>
+            </div>
+        </section>
+
+        <!-- Quote Section -->
+        <section class="w-full text-center px-4">
+            <p id="quoteDisplay" class="italic text-lg opacity-80 leading-relaxed max-w-md mx-auto transition-opacity duration-500">
+                "Small steps in the right direction can turn out to be the biggest steps of your life."
+            </p>
+        </section>
+
+        <!-- To-Do Section -->
+        <section class="w-full notion-shadow rounded-lg p-6 bg-white dark:bg-[#202020] border border-gray-100 dark:border-[#2f2f2f]">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-sm font-semibold uppercase tracking-widest opacity-50">Tasks</h2>
+                <span id="taskCount" class="text-[10px] opacity-30 font-bold">0 COMPLETED</span>
+            </div>
+            
+            <form id="todoForm" class="flex mb-4">
+                <input type="text" id="todoInput" placeholder="What are you working on?" 
+                    class="flex-1 bg-transparent border-b border-gray-200 dark:border-[#373737] py-1 text-sm mr-2 focus:border-[#37352f] dark:focus:border-[#ebeded] transition-colors">
+                <button type="submit" id="addTodoBtn" class="text-sm font-medium hover:opacity-60 transition-opacity">Add</button>
+            </form>
+
+            <ul id="todoList" class="space-y-3 max-h-64 overflow-y-auto pr-2">
+                <!-- Tasks will appear here -->
+            </ul>
+        </section>
+
+    </main>
+
+    <script>
+        // State
+        let secondsElapsed = 0;
+        let timerId = null;
+        let isDarkMode = false;
+
+        const quotes = [
+            "Focus on being productive instead of busy.",
+            "Do what you can, with what you have, where you are.",
+            "Simplicity is the ultimate sophistication.",
+            "One thing at a time.",
+            "The secret of getting ahead is getting started.",
+            "Your mind is for having ideas, not holding them.",
+            "Deep work is the superpower of the 21st century.",
+            "Start where you are. Use what you have. Do what you can."
+        ];
+
+        // Elements
+        const timerDisplay = document.getElementById('timerDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const themeToggle = document.getElementById('themeToggle');
+        const sunIcon = document.getElementById('sunIcon');
+        const moonIcon = document.getElementById('moonIcon');
+        const quoteDisplay = document.getElementById('quoteDisplay');
+        const todoForm = document.getElementById('todoForm');
+        const todoInput = document.getElementById('todoInput');
+        const todoList = document.getElementById('todoList');
+        const taskCountDisplay = document.getElementById('taskCount');
+
+        // Timer Logic
+        function updateDisplay() {
+            const hrs = Math.floor(secondsElapsed / 3600);
+            const mins = Math.floor((secondsElapsed % 3600) / 60);
+            const secs = secondsElapsed % 60;
+            
+            let display = "";
+            if (hrs > 0) {
+                display += `${hrs.toString().padStart(2, '0')}:`;
+            }
+            display += `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            
+            timerDisplay.textContent = display;
+            document.title = `${display} - Focus`;
+        }
+
+        function startTimer() {
+            if (timerId) {
+                stopTimer();
+                return;
+            }
+            
+            startBtn.textContent = 'Stop';
+            timerDisplay.classList.add('active-timer');
+            timerId = setInterval(() => {
+                secondsElapsed++;
+                updateDisplay();
+                
+                // Change quote every 5 minutes
+                if (secondsElapsed % 300 === 0) {
+                    changeQuote();
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            clearInterval(timerId);
+            timerId = null;
+            startBtn.textContent = 'Start';
+            timerDisplay.classList.remove('active-timer');
+        }
+
+        function resetTimer() {
+            stopTimer();
+            secondsElapsed = 0;
+            updateDisplay();
+        }
+
+        function changeQuote() {
+            const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+            quoteDisplay.style.opacity = 0;
+            setTimeout(() => {
+                quoteDisplay.textContent = `"${randomQuote}"`;
+                quoteDisplay.style.opacity = 0.8;
+            }, 500);
+        }
+
+        // To-Do Logic
+        function updateTaskCount() {
+            const checks = todoList.querySelectorAll('input[type="checkbox"]');
+            const completed = Array.from(checks).filter(c => c.checked).length;
+            taskCountDisplay.textContent = `${completed} COMPLETED`;
+        }
+
+        function addTask(e) {
+            e.preventDefault();
+            const text = todoInput.value.trim();
+            if (!text) return;
+
+            const li = document.createElement('li');
+            li.className = 'flex items-center group py-1';
+            
+            li.innerHTML = `
+                <input type="checkbox" class="mr-3 w-4 h-4 rounded border-gray-300 accent-[#37352f] dark:accent-[#ebeded] cursor-pointer">
+                <span class="text-sm flex-1 truncate transition-all">${text}</span>
+                <button class="opacity-0 group-hover:opacity-40 hover:!opacity-100 transition-opacity ml-2 text-xs text-red-500">Delete</button>
+            `;
+
+            const checkbox = li.querySelector('input');
+            const span = li.querySelector('span');
+            const delBtn = li.querySelector('button');
+
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) {
+                    span.classList.add('line-through', 'opacity-40');
+                } else {
+                    span.classList.remove('line-through', 'opacity-40');
+                }
+                updateTaskCount();
+            });
+
+            delBtn.onclick = () => {
+                li.remove();
+                updateTaskCount();
+            };
+
+            todoList.appendChild(li);
+            todoInput.value = '';
+            updateTaskCount();
+        }
+
+        // Theme Logic
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            if (isDarkMode) {
+                document.documentElement.classList.add('dark');
+                sunIcon.classList.remove('hidden');
+                moonIcon.classList.add('hidden');
+            } else {
+                document.documentElement.classList.remove('dark');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            }
+        }
+
+        // Listeners
+        startBtn.onclick = startTimer;
+        resetBtn.onclick = resetTimer;
+        themeToggle.onclick = toggleTheme;
+        todoForm.onsubmit = addTask;
+
+        // Init
+        updateDisplay();
+        changeQuote();
+    </script>
+</body>
+</html>
